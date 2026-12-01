@@ -1,27 +1,71 @@
 <div x-show="!isAuthenticated" x-cloak
   class="fixed inset-0 flex items-center justify-center z-50 p-5">
-  <div class="absolute inset-0 bg-gray-950/60 backdrop-blur-xl"></div>
-  <div class="relative bg-gray-900 border border-gray-700 rounded-xl p-8 sm:p-10 w-full max-w-md shadow-2xl ring-1 ring-white/5">
-    <div class="text-center mb-6">
-      <div class="brand-mark mx-auto mb-5"><svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 8.5 12 6l5 2.5v7L12 18l-5-2.5v-7Z"/><path d="m7 8.5 5 2.5 5-2.5M12 11v7"/></svg></div>
-      <h1 class="text-2xl font-bold tracking-tight">Welcome back</h1>
-      <p class="text-gray-500 text-sm mt-2" x-text="lang === 'zh' ? '输入访问令牌，进入你的构建工作台' : 'Enter your access token to open the console'"></p>
+  <div class="absolute inset-0 bg-slate-950/75 backdrop-blur-2xl"></div>
+
+  <!-- Language switch at top right -->
+  <button @click="toggleLang()"
+    class="btn btn-secondary btn-sm fixed top-5 right-5 z-10">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/>
+    </svg>
+    <span x-text="lang === 'zh' ? 'English' : '中文'"></span>
+  </button>
+
+  <div class="surface-card relative w-full max-w-md p-8 sm:p-9">
+    <div class="text-center mb-7">
+      <div class="brand-mark mx-auto mb-4 w-12 h-12 rounded-2xl">
+        <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9">
+          <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/>
+          <path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>
+        </svg>
+      </div>
+      <h1 class="text-xl font-bold tracking-tight text-white" x-text="t('login_title')"></h1>
+      <p class="text-slate-400 text-sm mt-2 leading-relaxed" x-text="t('login_subtitle')"></p>
     </div>
-    <input
-      x-model="tokenInput"
-      type="password"
-      :placeholder="lang === 'zh' ? 'Token' : 'Token'"
-      @keydown.enter="submitToken()"
-      class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-sm font-mono focus:outline-none focus:border-blue-500 mb-3" />
-    <p x-show="authError" x-text="authError" class="text-red-400 text-sm mb-3"></p>
-    <button @click="submitToken()"
-      class="btn-primary w-full py-2.5"
-      x-text="lang === 'zh' ? '进入' : 'Enter'">
+
+    <div class="relative mb-3">
+      <input
+        x-model="tokenInput"
+        :type="showToken ? 'text' : 'password'"
+        :placeholder="t('login_placeholder')"
+        @keydown.enter="submitToken()"
+        class="field-input pr-11 py-3 font-mono text-sm" />
+      <button type="button" @click="showToken = !showToken"
+        class="btn-icon btn-ghost absolute right-1.5 top-1/2 -translate-y-1/2"
+        :title="t('btn_toggle_mask')">
+        <svg x-show="!showToken" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+        <svg x-show="showToken" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a16.8 16.8 0 0 1-3.2 4.3M6.6 6.6C4.1 8.4 2 12 2 12s3.5 7 10 7c1.6 0 3-.4 4.2-1"/>
+        </svg>
+      </button>
+    </div>
+
+    <p x-show="authError" x-text="authError" class="text-rose-400 text-xs mb-3 flex items-center gap-1.5"></p>
+
+    <button @click="submitToken()" class="btn btn-primary w-full py-2.5 text-sm font-semibold">
+      <span x-text="t('login_enter')"></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 12h14M13 6l6 6-6 6"/>
+      </svg>
     </button>
-    <div class="mt-5 rounded-lg border border-gray-700/80 bg-gray-950/40 px-4 py-3 text-xs leading-relaxed text-gray-400">
-      <p x-text="lang === 'zh' ? '忘记 Token？在项目目录执行下面的命令查看：' : 'Forgot your token? Run this in the project directory:'"></p>
-      <code class="mt-2 block rounded-md bg-black/30 px-3 py-2 font-mono text-blue-200">cat data/access_token.txt</code>
-      <p class="mt-2" x-text="lang === 'zh' ? '执行 ./run.sh 时也会在控制台显示 Token 和文件位置。' : './run.sh also prints the token and token file path.'"></p>
+
+    <div class="mt-6 rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs leading-relaxed text-slate-400">
+      <p class="text-slate-300 font-medium" x-text="t('login_help_title')"></p>
+      <div class="mt-2.5 flex items-center justify-between gap-2 rounded-lg bg-slate-900/90 border border-slate-800 px-3 py-2">
+        <code class="font-mono text-blue-300 truncate">cat data/access_token.txt</code>
+        <button type="button" @click="copyText('cat data/access_token.txt')"
+          class="btn btn-ghost btn-xs shrink-0" :title="t('btn_copy')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="9" y="9" width="11" height="11" rx="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+        </button>
+      </div>
+      <p class="mt-2.5 text-slate-500" x-text="t('login_help_note')"></p>
     </div>
   </div>
 </div>

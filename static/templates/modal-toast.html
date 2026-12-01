@@ -1,4 +1,20 @@
 <div x-show="toastMsg" x-cloak x-transition
-  class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] bg-red-900/90 border border-red-700 text-red-200 px-5 py-3 rounded-xl shadow-xl text-sm">
+  :class="{
+    'bg-emerald-950/90 border-emerald-500/35 text-emerald-200': toastType === 'success',
+    'bg-rose-950/90 border-rose-500/35 text-rose-200': toastType === 'error',
+    'bg-slate-900/95 border-blue-500/35 text-blue-200': toastType === 'info',
+  }"
+  class="fixed bottom-6 right-6 z-[70] flex items-center gap-2.5 border backdrop-blur-xl px-4 py-3 rounded-xl shadow-2xl text-sm font-medium max-w-md">
+  <svg x-show="toastType === 'success'" viewBox="0 0 24 24" class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2">
+    <path d="M20 6 9 17l-5-5"/>
+  </svg>
+  <svg x-show="toastType === 'error'" viewBox="0 0 24 24" class="w-4 h-4 text-rose-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2">
+    <circle cx="12" cy="12" r="9"/>
+    <path d="M12 8v4M12 16h.01"/>
+  </svg>
+  <svg x-show="toastType === 'info'" viewBox="0 0 24 24" class="w-4 h-4 text-blue-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2">
+    <circle cx="12" cy="12" r="9"/>
+    <path d="M12 11v5M12 8h.01"/>
+  </svg>
   <span x-text="toastMsg"></span>
 </div>

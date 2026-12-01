@@ -1,69 +1,168 @@
 <div x-show="currentTab === 'containers'" x-cloak>
-  <div class="flex items-end justify-between gap-4 mb-7">
-    <div><div class="page-kicker mb-2">Runtime</div><h2 class="text-3xl font-bold tracking-tight" x-text="t('heading_containers')"></h2><p class="text-sm text-gray-500 mt-2" x-text="lang === 'zh' ? '控制运行实例并快速查看服务日志' : 'Control running instances and inspect service logs'"></p></div>
-    <button @click="loadContainers()" class="btn-secondary btn-sm"
-      x-text="'↻ ' + t('btn_refresh')"></button>
+  <!-- Page Header -->
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+    <div>
+      <h2 class="text-2xl font-bold tracking-tight text-white" x-text="t('heading_containers')"></h2>
+      <p class="text-sm text-slate-400 mt-1.5" x-text="t('desc_containers')"></p>
+    </div>
+    <button @click="loadContainers()" class="btn btn-secondary btn-sm self-start sm:self-auto">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>
+      </svg>
+      <span x-text="t('btn_refresh')"></span>
+    </button>
   </div>
-  <div class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden shadow-md ring-1 ring-white/5">
+
+  <!-- Stats Strip -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-5">
+    <div class="stat-card">
+      <div>
+        <div class="stat-value text-white" x-text="containers.length"></div>
+        <div class="stat-label" x-text="t('stat_total_containers')"></div>
+      </div>
+      <div class="stat-icon bg-blue-500/12 text-blue-400 border border-blue-400/20">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+          <path d="M7 9h4M7 13h10M7 16h6"/>
+        </svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-value text-emerald-400" x-text="runningContainersCount()"></div>
+        <div class="stat-label" x-text="t('stat_running_containers')"></div>
+      </div>
+      <div class="stat-icon bg-emerald-500/12 text-emerald-400 border border-emerald-400/20">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="6 4 20 12 6 20 6 4"/>
+        </svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-value text-slate-400" x-text="stoppedContainersCount()"></div>
+        <div class="stat-label" x-text="t('stat_stopped_containers')"></div>
+      </div>
+      <div class="stat-icon bg-slate-500/12 text-slate-400 border border-slate-500/20">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="6" y="6" width="12" height="12" rx="2"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter & Search Bar -->
+  <div x-show="containers.length > 0" class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+    <div class="filter-group">
+      <button @click="containerStatusFilter = 'all'" :class="containerStatusFilter === 'all' ? 'filter-pill-active' : ''" class="filter-pill" x-text="t('filter_all')"></button>
+      <button @click="containerStatusFilter = 'running'" :class="containerStatusFilter === 'running' ? 'filter-pill-active' : ''" class="filter-pill" x-text="t('filter_running')"></button>
+      <button @click="containerStatusFilter = 'stopped'" :class="containerStatusFilter === 'stopped' ? 'filter-pill-active' : ''" class="filter-pill" x-text="t('filter_stopped')"></button>
+    </div>
+    <div class="search-wrap w-full md:w-72">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+      </svg>
+      <input x-model="containerSearch" type="text" :placeholder="t('search_containers')" class="field-input search-input" />
+    </div>
+  </div>
+
+  <!-- Containers Table -->
+  <div class="surface-card overflow-hidden">
     <template x-if="containers.length === 0">
-      <div class="flex flex-col items-center justify-center py-16 text-center">
-        <div class="text-4xl mb-3 opacity-30">📦</div>
-        <p class="text-gray-500 text-sm" x-text="t('no_containers')"></p>
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+            <path d="M7 9h4M7 13h10M7 16h6"/>
+          </svg>
+        </div>
+        <p class="text-slate-400 text-sm" x-text="t('no_containers')"></p>
       </div>
     </template>
-    <template x-if="containers.length > 0">
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="border-b border-gray-800 text-gray-500 text-xs uppercase">
-            <th class="text-left px-4 py-3" x-text="t('col_name')"></th>
-            <th class="text-left px-4 py-3 w-48" x-text="t('col_image')"></th>
-            <th class="text-left px-4 py-3 w-20" x-text="t('col_status')"></th>
-            <th class="text-left px-4 py-3 w-28">ID</th>
-            <th class="px-4 py-3 w-px"></th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-800">
-          <template x-for="c in containers" :key="c.id">
-            <tr class="hover:bg-gray-800/40 transition-colors">
-              <td class="px-4 py-3 font-medium break-all" x-text="c.name"></td>
-              <td class="px-4 py-3 text-gray-400 text-xs font-mono max-w-0 w-48 truncate" :title="c.image" x-text="c.image"></td>
-              <td class="px-4 py-3 w-20">
-                <span :class="c.status === 'running'
-                    ? 'bg-green-400/10 text-green-400 ring-1 ring-green-400/30'
-                    : 'bg-gray-400/10 text-gray-400 ring-1 ring-gray-400/30'"
-                  class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                  x-text="c.status">
-                </span>
-              </td>
-              <td class="px-4 py-3 font-mono text-xs text-gray-500 w-28" x-text="c.id"></td>
-              <td class="px-4 py-3 w-px whitespace-nowrap">
-                <div class="flex justify-end gap-1">
-                  <button x-show="c.status !== 'running'" @click="containerAction(c.id, 'start')"
-                    class="text-xs bg-green-800/50 hover:bg-green-700/50 text-green-400 px-2 py-1 rounded-lg transition-colors"
-                    x-text="t('btn_start')">
-                  </button>
-                  <button x-show="c.status === 'running'" @click="containerAction(c.id, 'stop')"
-                    class="text-xs bg-yellow-800/50 hover:bg-yellow-700/50 text-yellow-400 px-2 py-1 rounded-lg transition-colors"
-                    x-text="t('btn_stop')">
-                  </button>
-                  <button x-show="c.status === 'running'" @click="containerAction(c.id, 'restart')"
-                    class="text-xs bg-gray-700 hover:bg-gray-600 text-gray-300 px-2 py-1 rounded-lg transition-colors"
-                    x-text="t('btn_restart')">
-                  </button>
-                  <button @click="viewContainerLogs(c)"
-                    class="text-xs bg-gray-700 hover:bg-gray-600 text-gray-300 px-2 py-1 rounded-lg transition-colors"
-                    x-text="t('btn_logs')">
-                  </button>
-                  <button @click="containerAction(c.id, 'remove')"
-                    class="btn-danger btn-sm"
-                    x-text="t('btn_remove')">
-                  </button>
-                </div>
-              </td>
+
+    <template x-if="containers.length > 0 && filteredContainers().length === 0">
+      <div class="empty-state py-10">
+        <p class="text-slate-400 text-sm mb-3" x-text="t('no_match')"></p>
+        <button @click="containerStatusFilter = 'all'; containerSearch = ''" class="btn btn-secondary btn-xs" x-text="t('btn_clear_filter')"></button>
+      </div>
+    </template>
+
+    <template x-if="filteredContainers().length > 0">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th x-text="t('col_name')"></th>
+              <th x-text="t('col_image')"></th>
+              <th class="w-28" x-text="t('col_status')"></th>
+              <th class="w-32">ID</th>
+              <th class="w-64 text-right" x-text="t('col_actions')"></th>
             </tr>
-          </template>
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            <template x-for="c in filteredContainers()" :key="c.id">
+              <tr>
+                <td>
+                  <div class="font-semibold text-white break-all" x-text="c.name"></div>
+                </td>
+                <td>
+                  <code class="code-chip font-mono text-xs text-slate-300 max-w-xs truncate" :title="c.image" x-text="c.image"></code>
+                </td>
+                <td>
+                  <span :class="c.status === 'running' ? 'badge-success' : 'badge-neutral'" class="badge">
+                    <span class="badge-dot" :class="c.status === 'running' ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'"></span>
+                    <span x-text="containerStatusLabel(c.status)"></span>
+                  </span>
+                </td>
+                <td>
+                  <button type="button" @click="copyText(c.id)"
+                    class="code-chip font-mono text-xs text-slate-400 hover:text-slate-200"
+                    :title="t('btn_copy')"
+                    x-text="c.id"></button>
+                </td>
+                <td class="text-right whitespace-nowrap">
+                  <div class="inline-flex items-center justify-end gap-1.5">
+                    <button x-show="c.status !== 'running'" @click="containerAction(c.id, 'start')"
+                      class="btn btn-success-soft btn-xs">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="6 4 20 12 6 20 6 4"/>
+                      </svg>
+                      <span x-text="t('btn_start')"></span>
+                    </button>
+                    <button x-show="c.status === 'running'" @click="containerAction(c.id, 'stop')"
+                      class="btn btn-warning-soft btn-xs">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="6" y="6" width="12" height="12" rx="2"/>
+                      </svg>
+                      <span x-text="t('btn_stop')"></span>
+                    </button>
+                    <button x-show="c.status === 'running'" @click="containerAction(c.id, 'restart')"
+                      class="btn-icon btn-secondary" :title="t('btn_restart')">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>
+                      </svg>
+                    </button>
+                    <button @click="viewContainerLogs(c)"
+                      class="btn btn-secondary btn-xs">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
+                      </svg>
+                      <span x-text="t('btn_logs')"></span>
+                    </button>
+                    <span class="action-divider"></span>
+                    <button @click="containerAction(c.id, 'remove')"
+                      class="btn-icon btn-danger-soft" :title="t('btn_remove')">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
     </template>
   </div>
 </div>

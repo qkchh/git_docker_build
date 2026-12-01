@@ -1,17 +1,50 @@
 export function buildsData() {
   return {
     builds: [],
+    buildStatusFilter: 'all',
+    buildSearch: '',
     activeBuild: null,
     buildLog: [],
     logModal: null,
 
-    buildStatusClass(status) {
+    filteredBuilds() {
+      let list = this.builds
+      if (this.buildStatusFilter !== 'all') {
+        list = list.filter(b => b.status === this.buildStatusFilter)
+      }
+      const q = this.buildSearch.trim().toLowerCase()
+      if (q) {
+        list = list.filter(b =>
+          (b.image_name || '').toLowerCase().includes(q) ||
+          (b.commit_message || '').toLowerCase().includes(q) ||
+          (b.commit_sha || '').toLowerCase().includes(q)
+        )
+      }
+      return list
+    },
+
+    buildCountByStatus(status) {
+      return this.builds.filter(b => b.status === status).length
+    },
+
+    buildBadgeClass(status) {
       const map = {
-        running:   'bg-yellow-400/10 text-yellow-400 ring-1 ring-yellow-400/30',
-        success:   'bg-green-400/10 text-green-400 ring-1 ring-green-400/30',
-        failed:    'bg-red-400/10 text-red-400 ring-1 ring-red-400/30',
-        pending:   'bg-gray-400/10 text-gray-400 ring-1 ring-gray-400/30',
-        cancelled: 'bg-gray-500/10 text-gray-500 ring-1 ring-gray-500/30',
+        running:   'badge-running',
+        success:   'badge-success',
+        failed:    'badge-failed',
+        pending:   'badge-neutral',
+        cancelled: 'badge-neutral',
+      }
+      return map[status] || map.pending
+    },
+
+    buildDotClass(status) {
+      const map = {
+        running:   'bg-amber-400 animate-pulse',
+        success:   'bg-emerald-400',
+        failed:    'bg-rose-400',
+        pending:   'bg-slate-400',
+        cancelled: 'bg-slate-500',
       }
       return map[status] || map.pending
     },

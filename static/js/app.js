@@ -1,10 +1,10 @@
-import { i18nData }      from './i18n.js'
-import { apiData }       from './api.js'
-import { authData }      from './auth.js'
-import { utilsData }     from './utils.js'
-import { reposData }     from './tabs/repos.js'
-import { buildsData }    from './tabs/builds.js'
-import { imagesData }    from './tabs/images.js'
+import { i18nData }       from './i18n.js'
+import { apiData }        from './api.js'
+import { authData }       from './auth.js'
+import { utilsData }      from './utils.js'
+import { reposData }      from './tabs/repos.js'
+import { buildsData }     from './tabs/builds.js'
+import { imagesData }     from './tabs/images.js'
 import { containersData } from './tabs/containers.js'
 
 function navigationData() {
@@ -16,6 +16,17 @@ function navigationData() {
       { id: 'containers' },
     ],
     currentTab: 'repos',
+
+    tabBadge(id) {
+      if (id === 'repos') return this.repos.length
+      if (id === 'builds') return this.builds.length
+      if (id === 'images') return this.images.length
+      if (id === 'containers') {
+        const running = this.containers.filter(c => c.status === 'running').length
+        return running > 0 ? running : this.containers.length
+      }
+      return 0
+    },
   }
 }
 
@@ -24,9 +35,15 @@ function initData() {
     async init() {
       this._loadAuth()
       if (this.isAuthenticated) {
-        await this.loadRepos()
+        await Promise.all([
+          this.loadRepos(),
+          this.loadBuilds(),
+          this.loadImages(),
+          this.loadContainers(),
+        ])
       }
       this.$watch('currentTab', (tab) => {
+        if (tab === 'repos')      this.loadRepos()
         if (tab === 'builds')     this.loadBuilds()
         if (tab === 'images')     this.loadImages()
         if (tab === 'containers') this.loadContainers()

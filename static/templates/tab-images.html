@@ -1,56 +1,132 @@
 <div x-show="currentTab === 'images'" x-cloak>
-  <div class="flex items-end justify-between gap-4 mb-7">
-    <div><div class="page-kicker mb-2">Artifact registry</div><h2 class="text-3xl font-bold tracking-tight" x-text="t('heading_images')"></h2><p class="text-sm text-gray-500 mt-2" x-text="lang === 'zh' ? '浏览本地镜像、体积和版本标签' : 'Browse local images, sizes and version tags'"></p></div>
-    <button @click="loadImages()" class="btn-secondary btn-sm"
-      x-text="'↻ ' + t('btn_refresh')"></button>
+  <!-- Page Header -->
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+    <div>
+      <h2 class="text-2xl font-bold tracking-tight text-white" x-text="t('heading_images')"></h2>
+      <p class="text-sm text-slate-400 mt-1.5" x-text="t('desc_images')"></p>
+    </div>
+    <button @click="loadImages()" class="btn btn-secondary btn-sm self-start sm:self-auto">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>
+      </svg>
+      <span x-text="t('btn_refresh')"></span>
+    </button>
   </div>
-  <div class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden shadow-md ring-1 ring-white/5">
+
+  <!-- Stats Strip -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-5">
+    <div class="stat-card">
+      <div>
+        <div class="stat-value text-white" x-text="images.length"></div>
+        <div class="stat-label" x-text="t('stat_total_images')"></div>
+      </div>
+      <div class="stat-icon bg-blue-500/12 text-blue-400 border border-blue-400/20">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/>
+          <path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>
+        </svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-value text-indigo-300" x-text="formatSizeMB(totalImagesSizeMB())"></div>
+        <div class="stat-label" x-text="t('stat_total_size')"></div>
+      </div>
+      <div class="stat-icon bg-indigo-500/12 text-indigo-400 border border-indigo-400/20">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8">
+          <ellipse cx="12" cy="5" rx="8" ry="3"/>
+          <path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/>
+          <path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search Toolbar -->
+  <div x-show="images.length > 0" class="flex items-center justify-between gap-3 mb-4">
+    <div class="search-wrap w-full sm:w-80">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+      </svg>
+      <input x-model="imageSearch" type="text" :placeholder="t('search_images')" class="field-input search-input" />
+    </div>
+  </div>
+
+  <!-- Images Table -->
+  <div class="surface-card overflow-hidden">
     <template x-if="images.length === 0">
-      <div class="flex flex-col items-center justify-center py-16 text-center">
-        <div class="text-4xl mb-3 opacity-30">🐳</div>
-        <p class="text-gray-500 text-sm" x-text="t('no_images')"></p>
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/>
+            <path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>
+          </svg>
+        </div>
+        <p class="text-slate-400 text-sm" x-text="t('no_images')"></p>
       </div>
     </template>
-    <template x-if="images.length > 0">
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="border-b border-gray-800 text-gray-500 text-xs uppercase">
-            <th class="text-left px-4 py-3 w-56" x-text="t('col_tags')"></th>
-            <th class="text-left px-4 py-3 w-28">ID</th>
-            <th class="text-left px-4 py-3 w-20" x-text="t('col_size')"></th>
-            <th class="text-left px-4 py-3 w-36" x-text="t('col_created')"></th>
-            <th class="px-4 py-3 w-px"></th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-800">
-          <template x-for="img in images" :key="img.id">
-            <tr class="hover:bg-gray-800/40 transition-colors">
-              <td class="px-4 py-3 max-w-0 w-56">
-                <div class="flex flex-wrap gap-1 overflow-hidden max-h-12">
-                  <template x-for="tag in img.tags" :key="tag">
-                    <span class="bg-blue-900/50 text-blue-300 text-xs px-2 py-0.5 rounded-full truncate max-w-full" x-text="tag"></span>
-                  </template>
-                </div>
-              </td>
-              <td class="px-4 py-3 font-mono text-xs text-gray-400 w-28" x-text="img.id"></td>
-              <td class="px-4 py-3 text-gray-400 w-20" x-text="`${img.size_mb} MB`"></td>
-              <td class="px-4 py-3 text-gray-500 text-xs w-36" x-text="formatDate(img.created)"></td>
-              <td class="px-4 py-3 w-px whitespace-nowrap text-right">
-                <div class="flex justify-end gap-1">
-                  <button @click="runImage(img)"
-                    class="text-xs bg-green-800/60 hover:bg-green-700/70 text-green-400 px-2 py-1 rounded-lg transition-colors"
-                    x-text="t('btn_run')">
-                  </button>
-                  <button @click="deleteImage(img.id)"
-                    class="btn-danger btn-sm"
-                    x-text="t('btn_remove')">
-                  </button>
-                </div>
-              </td>
+
+    <template x-if="images.length > 0 && filteredImages().length === 0">
+      <div class="empty-state py-10">
+        <p class="text-slate-400 text-sm mb-3" x-text="t('no_match')"></p>
+        <button @click="imageSearch = ''" class="btn btn-secondary btn-xs" x-text="t('btn_clear_filter')"></button>
+      </div>
+    </template>
+
+    <template x-if="filteredImages().length > 0">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th x-text="t('col_tags')"></th>
+              <th class="w-32">ID</th>
+              <th class="w-28" x-text="t('col_size')"></th>
+              <th class="w-44" x-text="t('col_created')"></th>
+              <th class="w-40 text-right" x-text="t('col_actions')"></th>
             </tr>
-          </template>
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            <template x-for="img in filteredImages()" :key="img.id">
+              <tr>
+                <td>
+                  <div class="flex flex-wrap gap-1.5">
+                    <template x-for="tag in img.tags" :key="tag">
+                      <button type="button" @click="copyText(tag)"
+                        class="inline-flex items-center gap-1 rounded-md bg-blue-500/10 border border-blue-400/20 text-blue-300 hover:border-blue-400/45 text-xs font-mono px-2 py-0.5 transition-colors"
+                        :title="t('btn_copy') + ': ' + tag"
+                        x-text="tag"></button>
+                    </template>
+                  </div>
+                </td>
+                <td>
+                  <button type="button" @click="copyText(img.id)"
+                    class="code-chip font-mono text-xs text-slate-400 hover:text-slate-200"
+                    :title="t('btn_copy')"
+                    x-text="img.id"></button>
+                </td>
+                <td class="text-slate-300 tabular-nums text-xs font-medium" x-text="formatSizeMB(img.size_mb)"></td>
+                <td class="text-slate-400 text-xs tabular-nums" x-text="formatDate(img.created)"></td>
+                <td class="text-right whitespace-nowrap">
+                  <div class="inline-flex items-center justify-end gap-2">
+                    <button @click="runImage(img)" class="btn btn-success-soft btn-xs">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="6 4 20 12 6 20 6 4"/>
+                      </svg>
+                      <span x-text="t('btn_run')"></span>
+                    </button>
+                    <span class="action-divider"></span>
+                    <button @click="deleteImage(img.id)" class="btn-icon btn-danger-soft" :title="t('btn_remove')">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
     </template>
   </div>
 </div>

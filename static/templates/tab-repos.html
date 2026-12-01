@@ -1,266 +1,453 @@
 <div x-show="currentTab === 'repos'" x-cloak>
-
-  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
+  <!-- Page Header -->
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
     <div>
-      <div class="page-kicker mb-2" x-text="lang === 'zh' ? 'Source control' : 'Source control'"></div>
-      <h2 class="text-3xl font-bold tracking-tight" x-text="t('heading_repos')"></h2>
-      <p class="text-sm text-gray-500 mt-2" x-text="lang === 'zh' ? '管理代码源，选择提交并创建可复现的构建' : 'Manage sources, choose a commit and create reproducible builds'"></p>
+      <h2 class="text-2xl font-bold tracking-tight text-white" x-text="t('heading_repos')"></h2>
+      <p class="text-sm text-slate-400 mt-1.5" x-text="t('desc_repos')"></p>
     </div>
-    <button @click="showAddRepo = !showAddRepo"
-      class="btn-primary"
-      x-text="t('btn_add_repo')">
-    </button>
+    <div class="flex items-center gap-2.5">
+      <button @click="loadRepos()" class="btn btn-secondary btn-sm">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/>
+          <path d="M21 3v5h-5"/>
+        </svg>
+        <span x-text="t('btn_refresh')"></span>
+      </button>
+      <button @click="showAddRepo = !showAddRepo; if (!showAddRepo) resetNewRepo()" class="btn btn-primary btn-sm">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+        <span x-text="t('btn_add_repo')"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Stats Strip -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-5">
+    <div class="stat-card">
+      <div>
+        <div class="stat-value text-white" x-text="repos.length"></div>
+        <div class="stat-label" x-text="t('stat_total_repos')"></div>
+      </div>
+      <div class="stat-icon bg-blue-500/12 text-blue-400 border border-blue-400/20">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H10l2 2h5.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-10Z"/>
+        </svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-value text-blue-300" x-text="remoteReposCount()"></div>
+        <div class="stat-label" x-text="t('stat_remote_repos')"></div>
+      </div>
+      <div class="stat-icon bg-indigo-500/12 text-indigo-400 border border-indigo-400/20">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/>
+        </svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-value text-emerald-300" x-text="localReposCount()"></div>
+        <div class="stat-label" x-text="t('stat_local_repos')"></div>
+      </div>
+      <div class="stat-icon bg-emerald-500/12 text-emerald-400 border border-emerald-400/20">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="3" y="4" width="18" height="14" rx="2"/>
+          <path d="M8 21h8M12 18v3"/>
+        </svg>
+      </div>
+    </div>
   </div>
 
   <!-- Add Repo Form -->
-  <div x-show="showAddRepo" x-cloak class="bg-gray-900 border border-gray-800 rounded-xl p-5 mb-5 shadow-md ring-1 ring-white/5">
-    <h3 class="font-medium mb-4 text-gray-300" x-text="t('form_new_repo')"></h3>
+  <div x-show="showAddRepo" x-cloak x-transition class="surface-card p-5 mb-5 border-blue-500/30">
+    <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-2.5">
+        <span class="w-7 h-7 rounded-lg bg-blue-500/15 border border-blue-400/25 text-blue-400 grid place-items-center">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+        </span>
+        <h3 class="text-sm font-semibold text-white" x-text="t('form_new_repo')"></h3>
+      </div>
+      <button @click="showAddRepo = false; resetNewRepo()" class="btn-icon btn-ghost" :title="t('btn_close')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
     <div class="grid sm:grid-cols-2 gap-4 mb-4">
       <div>
-        <label class="block text-xs text-gray-400 mb-1" x-text="t('label_name')"></label>
-        <input x-model="newRepo.name" type="text" :placeholder="t('placeholder_name')"
-          class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
+        <label class="block text-xs font-medium text-slate-400 mb-1.5" x-text="t('label_name')"></label>
+        <input x-model="newRepo.name" type="text" :placeholder="t('placeholder_name')" class="field-input" />
       </div>
       <div>
-        <label class="block text-xs text-gray-400 mb-1" x-text="t('label_source_type')"></label>
-        <select x-model="newRepo.source_type"
-          class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
-          <option value="remote" x-text="t('opt_remote')"></option>
-          <option value="local" x-text="t('opt_local')"></option>
-        </select>
+        <label class="block text-xs font-medium text-slate-400 mb-1.5" x-text="t('label_source_type')"></label>
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950/70 border border-slate-800">
+          <button type="button" @click="newRepo.source_type = 'remote'"
+            :class="newRepo.source_type === 'remote' ? 'bg-blue-600/25 text-blue-200 border-blue-500/40' : 'text-slate-400 hover:text-slate-200 border-transparent'"
+            class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium border transition-all">
+            <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/>
+            </svg>
+            <span x-text="t('opt_remote')"></span>
+          </button>
+          <button type="button" @click="newRepo.source_type = 'local'"
+            :class="newRepo.source_type === 'local' ? 'bg-blue-600/25 text-blue-200 border-blue-500/40' : 'text-slate-400 hover:text-slate-200 border-transparent'"
+            class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium border transition-all">
+            <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H10l2 2h5.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-10Z"/>
+            </svg>
+            <span x-text="t('opt_local')"></span>
+          </button>
+        </div>
       </div>
     </div>
+
     <div class="mb-4">
       <template x-if="newRepo.source_type === 'remote'">
         <div>
-          <label class="block text-xs text-gray-400 mb-1" x-text="t('label_github_url')"></label>
-          <input x-model="newRepo.git_url" type="text" placeholder="https://github.com/user/repo.git"
-            class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
+          <label class="block text-xs font-medium text-slate-400 mb-1.5" x-text="t('label_github_url')"></label>
+          <input x-model="newRepo.git_url" type="text" placeholder="https://github.com/user/repo.git" class="field-input font-mono text-xs" />
         </div>
       </template>
       <template x-if="newRepo.source_type === 'local'">
         <div>
-          <label class="block text-xs text-gray-400 mb-1" x-text="t('label_local_path')"></label>
-          <input x-model="newRepo.local_path" type="text" :placeholder="t('placeholder_local_path')"
-            class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
+          <label class="block text-xs font-medium text-slate-400 mb-1.5" x-text="t('label_local_path')"></label>
+          <input x-model="newRepo.local_path" type="text" :placeholder="t('placeholder_local_path')" class="field-input font-mono text-xs" />
         </div>
       </template>
     </div>
-    <div class="flex gap-2">
-      <button @click="createRepo()"
-        class="btn-primary"
-        x-text="t('btn_save')">
-      </button>
-      <button @click="showAddRepo = false; resetNewRepo()"
-        class="btn-secondary"
-        x-text="t('btn_cancel')">
-      </button>
+
+    <p x-show="formError" x-text="formError" class="text-rose-400 text-xs mb-3"></p>
+
+    <div class="flex items-center justify-end gap-2">
+      <button @click="showAddRepo = false; resetNewRepo()" class="btn btn-secondary btn-sm" x-text="t('btn_cancel')"></button>
+      <button @click="createRepo()" class="btn btn-primary btn-sm" x-text="t('btn_save')"></button>
     </div>
-    <p x-show="formError" x-text="formError" class="text-red-400 text-sm mt-2"></p>
+  </div>
+
+  <!-- Search Toolbar -->
+  <div x-show="repos.length > 0" class="flex items-center justify-between gap-3 mb-4">
+    <div class="search-wrap w-full sm:w-80">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+      </svg>
+      <input x-model="repoSearch" type="text" :placeholder="t('search_repos')" class="field-input search-input" />
+    </div>
   </div>
 
   <!-- Repo List -->
-  <div class="space-y-2">
+  <div class="space-y-2.5">
     <template x-if="repos.length === 0">
-      <div class="flex flex-col items-center justify-center py-16 text-center">
-        <div class="text-4xl mb-3 opacity-30">📦</div>
-        <p class="text-gray-500 text-sm" x-text="t('no_repos')"></p>
+      <div class="surface-card empty-state">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H10l2 2h5.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-10Z"/>
+          </svg>
+        </div>
+        <p class="text-slate-400 text-sm" x-text="t('no_repos')"></p>
       </div>
     </template>
-    <template x-for="repo in repos" :key="repo.id">
-      <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md hover:border-gray-700 ring-1 ring-white/5 transition-all">
-        <div class="flex items-center gap-4 min-w-0">
-          <span class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-400/10 grid place-items-center shrink-0" x-text="repo.source_type === 'remote' ? '⌁' : '⌂'"></span>
+
+    <template x-if="repos.length > 0 && filteredRepos().length === 0">
+      <div class="surface-card empty-state py-10">
+        <p class="text-slate-400 text-sm mb-3" x-text="t('no_match')"></p>
+        <button @click="repoSearch = ''" class="btn btn-secondary btn-xs" x-text="t('btn_clear_filter')"></button>
+      </div>
+    </template>
+
+    <template x-for="repo in filteredRepos()" :key="repo.id">
+      <div
+        :class="(selectedRepo?.id === repo.id || selectedEnvRepo?.id === repo.id) ? 'surface-card-active' : ''"
+        class="surface-card surface-card-hover p-4 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <span
+            :class="repo.source_type === 'remote'
+              ? 'bg-blue-500/12 text-blue-400 border-blue-400/20'
+              : 'bg-emerald-500/12 text-emerald-400 border-emerald-400/20'"
+            class="w-10 h-10 rounded-xl border grid place-items-center shrink-0">
+            <svg x-show="repo.source_type === 'remote'" viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/>
+            </svg>
+            <svg x-show="repo.source_type !== 'remote'" viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H10l2 2h5.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-10Z"/>
+            </svg>
+          </span>
           <div class="min-w-0">
-            <div class="font-medium" x-text="repo.name"></div>
-            <div class="text-xs text-gray-500 truncate mt-1" x-text="repo.git_url || repo.local_path"></div>
+            <div class="flex items-center gap-2">
+              <span class="font-semibold text-white truncate" x-text="repo.name"></span>
+              <span
+                :class="repo.source_type === 'remote' ? 'bg-blue-500/10 text-blue-300 border-blue-400/20' : 'bg-emerald-500/10 text-emerald-300 border-emerald-400/20'"
+                class="text-[11px] px-2 py-0.5 rounded-md border font-medium shrink-0"
+                x-text="repo.source_type === 'remote' ? t('badge_remote') : t('badge_local')"></span>
+            </div>
+            <div class="text-xs font-mono text-slate-400 truncate mt-1" :title="repo.git_url || repo.local_path" x-text="repo.git_url || repo.local_path"></div>
           </div>
         </div>
-        <div class="flex flex-wrap gap-2">
+
+        <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
           <button @click="openRepo(repo)"
-            class="btn-secondary btn-sm"
-            x-text="t('btn_browse_commits')">
+            :class="selectedRepo?.id === repo.id ? 'btn-secondary-active' : 'btn-secondary'"
+            class="btn btn-sm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M3 12h6M15 12h6"/>
+            </svg>
+            <span x-text="t('btn_browse_commits')"></span>
           </button>
           <button @click="openEnvPanel(repo)"
-            :class="selectedEnvRepo?.id === repo.id ? 'bg-indigo-700 text-white hover:bg-indigo-600' : 'bg-gray-700 hover:bg-gray-600 text-gray-200'"
-            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
-            x-text="t('btn_env_vars')">
+            :class="selectedEnvRepo?.id === repo.id ? 'btn-secondary-active' : 'btn-secondary'"
+            class="btn btn-sm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8Zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+            </svg>
+            <span x-text="t('btn_env_vars')"></span>
           </button>
+          <span class="action-divider"></span>
           <button @click="deleteRepo(repo.id)"
-            class="btn-danger btn-sm"
-            x-text="t('btn_delete')">
+            class="btn-icon btn-danger-soft" :title="t('btn_delete')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            </svg>
           </button>
         </div>
       </div>
     </template>
   </div>
-</div>
 
-<!-- ======================== COMMITS PANEL ======================== -->
-<div x-show="currentTab === 'repos' && selectedRepo" x-cloak class="mt-6">
-  <div class="bg-gray-900 border border-gray-800 rounded-xl shadow-md ring-1 ring-white/5">
-    <div class="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
-      <h3 class="font-medium">
-        <span x-text="t('heading_commits')"></span> —
-        <span class="text-blue-400" x-text="selectedRepo?.name"></span>
-      </h3>
-      <div class="flex items-center gap-3">
-        <select x-model="selectedBranch"
-          class="bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-gray-300 focus:outline-none focus:border-blue-500 max-w-48"
-          :aria-label="t('filter_branch')">
-          <option value="" x-text="t('all_branches')"></option>
-          <template x-for="branch in repoBranches" :key="branch">
-            <option :value="branch" x-text="branch"></option>
-          </template>
-        </select>
-        <button @click="loadCommits(selectedRepo)" class="text-xs text-gray-400 hover:text-white transition-colors"
-          x-text="'↻ ' + t('btn_refresh')"></button>
-        <button @click="selectedRepo = null; commits = []; repoBranches = []; selectedBranch = ''" class="text-gray-500 hover:text-white transition-colors">✕</button>
+  <!-- ======================== COMMITS PANEL ======================== -->
+  <div x-show="selectedRepo" x-cloak x-ref="commitsPanel" class="mt-6">
+    <div class="surface-card overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800/90 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-slate-900/50">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-7 h-7 rounded-lg bg-blue-500/15 border border-blue-400/20 text-blue-400 grid place-items-center shrink-0">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M3 12h6M15 12h6"/>
+            </svg>
+          </span>
+          <h3 class="text-sm font-semibold text-white truncate">
+            <span x-text="t('heading_commits')"></span>
+            <span class="text-slate-500 mx-1.5">/</span>
+            <span class="text-blue-400" x-text="selectedRepo?.name"></span>
+          </h3>
+          <span class="nav-badge" x-text="visibleCommits().length"></span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="search-wrap w-48 sm:w-56">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+            </svg>
+            <input x-model="commitSearch" type="text" :placeholder="t('search_commits')" class="field-input search-input !py-1.5 !text-xs" />
+          </div>
+          <select x-model="selectedBranch"
+            class="field-select !w-auto !py-1.5 !text-xs max-w-44"
+            :aria-label="t('filter_branch')">
+            <option value="" x-text="t('all_branches')"></option>
+            <template x-for="branch in repoBranches" :key="branch">
+              <option :value="branch" x-text="branch"></option>
+            </template>
+          </select>
+          <button @click="loadCommits(selectedRepo)" class="btn btn-secondary btn-xs" :title="t('btn_refresh')">
+            <svg viewBox="0 0 24 24" :class="loadingCommits ? 'animate-spin' : ''" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>
+            </svg>
+            <span x-text="t('btn_refresh')"></span>
+          </button>
+          <button @click="openEnvPanel(selectedRepo)" class="btn btn-ghost btn-xs">
+            <span x-text="t('btn_env_vars')"></span>
+          </button>
+          <button @click="closeCommitsPanel()" class="btn-icon btn-ghost" :title="t('btn_close')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 6 6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div x-show="loadingCommits" class="py-12 text-center text-slate-400 text-sm" x-text="t('loading_commits')"></div>
+
+      <div x-show="!loadingCommits" class="divide-y divide-slate-800/80 max-h-[28rem] overflow-y-auto">
+        <template x-if="visibleCommits().length === 0">
+          <div class="empty-state py-12">
+            <p class="text-slate-400 text-sm" x-text="t('no_commits')"></p>
+          </div>
+        </template>
+        <template x-for="commit in visibleCommits()" :key="commit.sha">
+          <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-blue-500/[0.04] transition-colors">
+            <div class="flex items-start gap-3 min-w-0">
+              <button type="button" @click="copyText(commit.sha)" class="sha-chip font-mono shrink-0 mt-0.5 hover:border-amber-400/50" :title="commit.sha" x-text="commit.short_sha"></button>
+              <div class="min-w-0">
+                <div class="text-sm font-medium text-slate-100 truncate" x-text="commit.message"></div>
+                <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                  <template x-for="branch in (commit.branches || [])" :key="branch">
+                    <span class="inline-flex items-center gap-1 rounded-md border border-blue-400/20 bg-blue-500/10 px-1.5 py-0.5 text-[10.5px] font-medium text-blue-300">
+                      <svg viewBox="0 0 16 16" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <circle cx="4" cy="3" r="1.5"/><circle cx="4" cy="13" r="1.5"/><circle cx="12" cy="5" r="1.5"/>
+                        <path d="M4 4.5v7M5.5 10c3.5 0 6.5-1.5 6.5-3.5"/>
+                      </svg>
+                      <span x-text="branch"></span>
+                    </span>
+                  </template>
+                  <span class="text-xs text-slate-400" x-text="commit.author"></span>
+                  <span class="text-slate-700">·</span>
+                  <span class="text-xs text-slate-500 tabular-nums" x-text="formatDate(commit.date)"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end shrink-0">
+              <button @click="triggerBuild(selectedRepo, commit)" class="btn btn-success-soft btn-sm">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="6 4 20 12 6 20 6 4"/>
+                </svg>
+                <span x-text="t('btn_build')"></span>
+              </button>
+            </div>
+          </div>
+        </template>
       </div>
     </div>
+  </div>
 
-    <div x-show="loadingCommits" class="py-8 text-center text-gray-500 text-sm" x-text="t('loading_commits')"></div>
-
-    <div x-show="!loadingCommits" class="divide-y divide-gray-800 max-h-96 overflow-y-auto">
-      <template x-if="visibleCommits().length === 0">
-        <div class="flex flex-col items-center justify-center py-10 text-center">
-          <div class="text-3xl mb-2 opacity-30">📝</div>
-          <p class="text-gray-500 text-sm" x-text="t('no_commits')"></p>
+  <!-- ======================== ENV VARS PANEL ======================== -->
+  <div x-show="selectedEnvRepo" x-cloak x-ref="envPanel" class="mt-6">
+    <div class="surface-card overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/50">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-400/20 text-indigo-400 grid place-items-center shrink-0">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8Zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+            </svg>
+          </span>
+          <h3 class="text-sm font-semibold text-white truncate">
+            <span x-text="t('heading_env_vars')"></span>
+            <span class="text-slate-500 mx-1.5">/</span>
+            <span class="text-indigo-300" x-text="selectedEnvRepo?.name"></span>
+          </h3>
+          <span class="nav-badge" x-text="envVars.length"></span>
         </div>
-      </template>
-      <template x-for="commit in visibleCommits()" :key="commit.sha">
-        <div class="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-800/50 transition-colors">
-          <div class="flex items-center gap-3 min-w-0">
-            <code class="text-xs bg-gray-800 px-2 py-0.5 rounded text-yellow-400 shrink-0" x-text="commit.short_sha"></code>
-            <div class="min-w-0">
-              <span class="text-sm truncate block" x-text="commit.message"></span>
-              <div x-show="commit.branches?.length" class="flex flex-wrap gap-1.5 mt-1.5">
-                <template x-for="branch in commit.branches" :key="branch">
-                  <span class="inline-flex items-center gap-1 rounded-md border border-blue-400/15 bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-300">
-                    <svg viewBox="0 0 16 16" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="4" cy="3" r="1.5"/><circle cx="4" cy="13" r="1.5"/><circle cx="12" cy="5" r="1.5"/><path d="M4 4.5v7M5.5 10c3.5 0 6.5-1.5 6.5-3.5"/></svg>
-                    <span x-text="branch"></span>
-                  </span>
-                </template>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button @click="maskEnvValues = !maskEnvValues" class="btn btn-secondary btn-xs" :title="t('btn_toggle_mask')">
+            <svg x-show="maskEnvValues" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
+            </svg>
+            <svg x-show="!maskEnvValues" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a16.8 16.8 0 0 1-3.2 4.3"/>
+            </svg>
+            <span x-text="t('btn_toggle_mask')"></span>
+          </button>
+          <button @click="showPasteArea = !showPasteArea; pasteContent = ''"
+            :class="showPasteArea ? 'btn-secondary-active' : 'btn-secondary'"
+            class="btn btn-xs">
+            <span x-text="t('btn_paste_env')"></span>
+          </button>
+          <button @click="exportEnvFile()" x-show="envVars.length > 0" class="btn btn-secondary btn-xs">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+            </svg>
+            <span x-text="t('btn_export_env')"></span>
+          </button>
+          <button @click="openRepo(selectedEnvRepo)" class="btn btn-ghost btn-xs">
+            <span x-text="t('btn_browse_commits')"></span>
+          </button>
+          <button @click="closeEnvPanel()" class="btn-icon btn-ghost" :title="t('btn_close')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 6 6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Paste import area -->
+      <div x-show="showPasteArea" x-cloak class="px-5 py-4 border-b border-slate-800/90 bg-slate-950/40">
+        <textarea x-model="pasteContent" rows="5" :placeholder="t('paste_placeholder')"
+          class="field-input font-mono text-xs resize-y"></textarea>
+        <div class="flex items-center justify-between gap-2 mt-2.5">
+          <span x-show="importMsg" x-text="importMsg" class="text-emerald-400 text-xs font-medium"></span>
+          <div class="flex items-center gap-2 ml-auto">
+            <button @click="showPasteArea = false; pasteContent = ''" class="btn btn-secondary btn-xs" x-text="t('btn_cancel')"></button>
+            <button @click="bulkImportEnv()" class="btn btn-primary btn-xs" x-text="t('btn_import')"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hint + Quick Add Form -->
+      <div class="px-5 py-4 border-b border-slate-800/80">
+        <p class="text-xs text-slate-400 mb-3" x-text="t('env_hint')"></p>
+        <div class="flex flex-col sm:flex-row gap-2.5 sm:items-end">
+          <div class="flex-1">
+            <label class="block text-xs font-medium text-slate-400 mb-1" x-text="t('label_key')"></label>
+            <input x-model="newEnvKey" type="text" :placeholder="t('placeholder_key')" @keydown.enter="addEnvVar()"
+              class="field-input font-mono text-xs" />
+          </div>
+          <div class="flex-1">
+            <label class="block text-xs font-medium text-slate-400 mb-1" x-text="t('label_value')"></label>
+            <input x-model="newEnvVal" type="text" :placeholder="t('placeholder_value')" @keydown.enter="addEnvVar()"
+              class="field-input font-mono text-xs" />
+          </div>
+          <button @click="addEnvVar()" class="btn btn-primary btn-sm shrink-0">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+            <span x-text="t('btn_add')"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Env list -->
+      <div class="divide-y divide-slate-800/80 max-h-80 overflow-y-auto">
+        <template x-if="envVars.length === 0">
+          <div class="empty-state py-12">
+            <p class="text-slate-400 text-sm" x-text="t('no_env_vars')"></p>
+          </div>
+        </template>
+        <template x-for="env in envVars" :key="env.id">
+          <div class="px-5 py-2.5 hover:bg-blue-500/[0.03] transition-colors">
+            <!-- View row -->
+            <div x-show="editingEnvId !== env.id" class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 font-mono text-xs min-w-0">
+                <span class="text-indigo-300 font-medium shrink-0" x-text="env.key"></span>
+                <span class="text-slate-600">=</span>
+                <span class="text-slate-300 truncate" x-text="maskEnvValues ? '••••••••••••' : env.value"></span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button @click="copyText(env.value)" class="btn-icon btn-ghost" :title="t('btn_copy')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <rect x="9" y="9" width="11" height="11" rx="2"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                  </svg>
+                </button>
+                <button @click="startEditEnv(env)" class="btn btn-ghost btn-xs" x-text="t('btn_edit')"></button>
+                <button @click="deleteEnvVar(env)" class="btn-icon btn-danger-soft" :title="t('btn_delete')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <!-- Edit row -->
+            <div x-show="editingEnvId === env.id" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input x-model="editingEnvKey" type="text" @keydown.enter="saveEditEnv(env)" @keydown.escape="cancelEditEnv()"
+                class="field-input !py-1.5 !text-xs font-mono sm:w-44 shrink-0" />
+              <span class="text-slate-600 hidden sm:inline">=</span>
+              <input x-model="editingEnvVal" type="text" @keydown.enter="saveEditEnv(env)" @keydown.escape="cancelEditEnv()"
+                class="field-input !py-1.5 !text-xs font-mono flex-1" />
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button @click="saveEditEnv(env)" class="btn btn-primary btn-xs" x-text="t('btn_save_edit')"></button>
+                <button @click="cancelEditEnv()" class="btn btn-secondary btn-xs" x-text="t('btn_cancel_edit')"></button>
               </div>
             </div>
           </div>
-          <div class="flex items-center gap-4 shrink-0 sm:ml-4">
-            <span class="text-xs text-gray-500" x-text="commit.author"></span>
-            <span class="text-xs text-gray-600" x-text="formatDate(commit.date)"></span>
-            <button @click="triggerBuild(selectedRepo, commit)"
-              class="bg-green-700 hover:bg-green-600 px-3 py-1 rounded-lg text-xs font-medium transition-colors shadow-sm"
-              x-text="t('btn_build')">
-            </button>
-          </div>
-        </div>
-      </template>
-    </div>
-  </div>
-</div>
-
-<!-- ======================== ENV VARS PANEL ======================== -->
-<div x-show="currentTab === 'repos' && selectedEnvRepo" x-cloak class="mt-4">
-  <div class="bg-gray-900 border border-indigo-900/60 rounded-xl shadow-md ring-1 ring-white/5">
-    <div class="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
-      <h3 class="font-medium">
-        <span x-text="t('heading_env_vars')"></span> —
-        <span class="text-indigo-400" x-text="selectedEnvRepo?.name"></span>
-      </h3>
-      <div class="flex items-center gap-2">
-        <button @click="showPasteArea = !showPasteArea; pasteContent = ''"
-          :class="showPasteArea ? 'bg-indigo-700 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'"
-          class="text-xs px-3 py-1.5 rounded-lg transition-colors"
-          x-text="t('btn_paste_env')">
-        </button>
-        <button @click="exportEnvFile()" x-show="envVars.length > 0"
-          class="text-xs px-3 py-1.5 rounded-lg bg-gray-800 text-gray-400 hover:text-white transition-colors"
-          x-text="t('btn_export_env')">
-        </button>
-        <button @click="selectedEnvRepo = null; envVars = []; showPasteArea = false; editingEnvId = null"
-          class="text-gray-500 hover:text-white ml-1 transition-colors">✕</button>
+        </template>
       </div>
-    </div>
-
-    <!-- Paste import area -->
-    <div x-show="showPasteArea" x-cloak class="px-5 py-3 border-b border-gray-800">
-      <textarea x-model="pasteContent" rows="5" :placeholder="t('paste_placeholder')"
-        class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:border-indigo-500 resize-y">
-      </textarea>
-      <div class="flex items-center gap-2 mt-2">
-        <button @click="bulkImportEnv()"
-          class="bg-indigo-600 hover:bg-indigo-500 px-4 py-1.5 rounded-lg text-sm font-medium transition-colors shadow-sm"
-          x-text="t('btn_import')">
-        </button>
-        <span x-show="importMsg" x-text="importMsg" class="text-green-400 text-xs"></span>
-      </div>
-    </div>
-
-    <p class="px-5 pt-3 text-xs text-gray-500" x-text="t('env_hint')"></p>
-
-    <!-- Add form -->
-    <div class="px-5 py-3 flex flex-col sm:flex-row gap-2 sm:items-end">
-      <div class="flex-1">
-        <label class="block text-xs text-gray-400 mb-1" x-text="t('label_key')"></label>
-        <input x-model="newEnvKey" type="text" :placeholder="t('placeholder_key')" @keydown.enter="addEnvVar()"
-          class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-indigo-500" />
-      </div>
-      <div class="flex-1">
-        <label class="block text-xs text-gray-400 mb-1" x-text="t('label_value')"></label>
-        <input x-model="newEnvVal" type="text" :placeholder="t('placeholder_value')" @keydown.enter="addEnvVar()"
-          class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-indigo-500" />
-      </div>
-      <button @click="addEnvVar()"
-        class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm shrink-0"
-        x-text="t('btn_add')">
-      </button>
-    </div>
-
-    <!-- Env list -->
-    <div class="divide-y divide-gray-800 max-h-64 overflow-y-auto">
-      <template x-if="envVars.length === 0">
-        <div class="flex flex-col items-center justify-center py-10 text-center">
-          <div class="text-3xl mb-2 opacity-30">🔑</div>
-          <p class="text-gray-500 text-sm" x-text="t('no_env_vars')"></p>
-        </div>
-      </template>
-      <template x-for="env in envVars" :key="env.id">
-        <div class="px-5 py-2 hover:bg-gray-800/40 transition-colors">
-          <!-- View row -->
-          <div x-show="editingEnvId !== env.id" class="flex items-center justify-between">
-            <div class="flex items-center gap-3 font-mono text-sm min-w-0">
-              <span class="text-indigo-300 shrink-0" x-text="env.key"></span>
-              <span class="text-gray-600">=</span>
-              <span class="text-gray-400 truncate" x-text="env.value"></span>
-            </div>
-            <div class="flex items-center gap-1 shrink-0 ml-3">
-              <button @click="startEditEnv(env)"
-                class="text-gray-400 hover:text-white text-xs hover:bg-gray-700 px-2 py-1 rounded-lg transition-colors"
-                x-text="t('btn_edit')">
-              </button>
-              <button @click="deleteEnvVar(env)"
-                class="text-red-400 hover:text-red-300 text-xs hover:bg-red-900/20 px-2 py-1 rounded-lg transition-colors"
-                x-text="t('btn_delete')">
-              </button>
-            </div>
-          </div>
-          <!-- Edit row -->
-          <div x-show="editingEnvId === env.id" class="flex items-center gap-2">
-            <input x-model="editingEnvKey" type="text" @keydown.enter="saveEditEnv(env)" @keydown.escape="cancelEditEnv()"
-              class="w-36 bg-gray-800 border border-indigo-600 rounded-lg px-2 py-1 text-xs font-mono focus:outline-none focus:border-indigo-400 shrink-0" />
-            <span class="text-gray-600 text-sm">=</span>
-            <input x-model="editingEnvVal" type="text" @keydown.enter="saveEditEnv(env)" @keydown.escape="cancelEditEnv()"
-              class="flex-1 bg-gray-800 border border-indigo-600 rounded-lg px-2 py-1 text-xs font-mono focus:outline-none focus:border-indigo-400" />
-            <button @click="saveEditEnv(env)"
-              class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-2.5 py-1 rounded-lg transition-colors shrink-0"
-              x-text="t('btn_save_edit')">
-            </button>
-            <button @click="cancelEditEnv()"
-              class="bg-gray-700 hover:bg-gray-600 text-xs px-2.5 py-1 rounded-lg transition-colors shrink-0"
-              x-text="t('btn_cancel_edit')">
-            </button>
-          </div>
-        </div>
-      </template>
     </div>
   </div>
 </div>

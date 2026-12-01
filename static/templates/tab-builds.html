@@ -1,72 +1,177 @@
 <div x-show="currentTab === 'builds'" x-cloak>
-  <div class="flex items-end justify-between gap-4 mb-7">
-    <div><div class="page-kicker mb-2">Delivery pipeline</div><h2 class="text-3xl font-bold tracking-tight" x-text="t('heading_builds')"></h2><p class="text-sm text-gray-500 mt-2" x-text="lang === 'zh' ? '查看构建状态、输出日志与交付历史' : 'Monitor build status, output and delivery history'"></p></div>
-    <button @click="loadBuilds()" class="btn-secondary btn-sm"
-      x-text="'↻ ' + t('btn_refresh')"></button>
+  <!-- Page Header -->
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+    <div>
+      <h2 class="text-2xl font-bold tracking-tight text-white" x-text="t('heading_builds')"></h2>
+      <p class="text-sm text-slate-400 mt-1.5" x-text="t('desc_builds')"></p>
+    </div>
+    <button @click="loadBuilds()" class="btn btn-secondary btn-sm self-start sm:self-auto">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>
+      </svg>
+      <span x-text="t('btn_refresh')"></span>
+    </button>
   </div>
 
-  <!-- Active Build Log -->
-  <div x-show="activeBuild" x-cloak class="bg-gray-900 border border-gray-700 rounded-xl mb-5 shadow-md ring-1 ring-white/5 overflow-hidden">
-    <!-- Terminal chrome -->
-    <div class="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="flex gap-1.5">
-          <span class="w-3 h-3 rounded-full bg-red-500/70"></span>
-          <span class="w-3 h-3 rounded-full bg-yellow-500/70"></span>
-          <span class="w-3 h-3 rounded-full bg-green-500/70"></span>
-        </div>
-        <span class="text-sm font-medium" x-text="t('label_build')"></span>
-        <code class="text-xs bg-gray-800 px-2 py-0.5 rounded text-yellow-400" x-text="activeBuild?.image_name"></code>
-        <span :class="buildStatusClass(activeBuild?.status || 'pending')"
-          class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-          x-text="t('status_' + (activeBuild?.status || 'pending'))">
-        </span>
+  <!-- Stats Strip -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-5">
+    <div class="stat-card">
+      <div>
+        <div class="stat-value text-white" x-text="builds.length"></div>
+        <div class="stat-label" x-text="t('stat_total_builds')"></div>
       </div>
-      <div class="flex items-center gap-2">
-        <button x-show="activeBuild?.status === 'running'" @click="cancelBuild()"
-          class="bg-red-700 hover:bg-red-600 px-3 py-1 rounded-lg text-xs font-medium transition-colors"
-          x-text="t('btn_cancel_build')">
-        </button>
-        <button @click="activeBuild = null; buildLog = []" class="text-gray-500 hover:text-white text-sm transition-colors">✕</button>
+      <div class="stat-icon bg-blue-500/12 text-blue-400 border border-blue-400/20">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M13 2 4 14h7l-1 8 10-12h-7l0-8Z"/>
+        </svg>
       </div>
     </div>
-    <div class="log-box bg-gray-950 p-4 h-72 overflow-y-auto" x-ref="logBox">
+    <div class="stat-card">
+      <div>
+        <div class="stat-value text-emerald-400" x-text="buildCountByStatus('success')"></div>
+        <div class="stat-label" x-text="t('stat_success_builds')"></div>
+      </div>
+      <div class="stat-icon bg-emerald-500/12 text-emerald-400 border border-emerald-400/20">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 6 9 17l-5-5"/>
+        </svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-value text-rose-400" x-text="buildCountByStatus('failed')"></div>
+        <div class="stat-label" x-text="t('stat_failed_builds')"></div>
+      </div>
+      <div class="stat-icon bg-rose-500/12 text-rose-400 border border-rose-400/20">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-value text-amber-400" x-text="buildCountByStatus('running')"></div>
+        <div class="stat-label" x-text="t('stat_running_builds')"></div>
+      </div>
+      <div class="stat-icon bg-amber-500/12 text-amber-400 border border-amber-400/20">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Live Build Console -->
+  <div x-show="activeBuild" x-cloak class="surface-card mb-6 overflow-hidden border-blue-500/35">
+    <div class="px-5 py-3.5 border-b border-slate-800/90 flex flex-wrap items-center justify-between gap-3 bg-slate-900/70">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-400/25 text-amber-400 grid place-items-center shrink-0">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8">
+            <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
+          </svg>
+        </span>
+        <span class="text-sm font-semibold text-white shrink-0" x-text="t('label_build')"></span>
+        <code class="code-chip font-mono text-xs text-blue-300 truncate" x-text="activeBuild?.image_name"></code>
+        <span :class="buildBadgeClass(activeBuild?.status || 'pending')" class="badge shrink-0">
+          <span class="badge-dot" :class="buildDotClass(activeBuild?.status || 'pending')"></span>
+          <span x-text="t('status_' + (activeBuild?.status || 'pending'))"></span>
+        </span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button @click="copyText(buildLog.join('\n'))" class="btn btn-secondary btn-xs">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="9" y="9" width="11" height="11" rx="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          <span x-text="t('btn_copy')"></span>
+        </button>
+        <button x-show="activeBuild?.status === 'running'" @click="cancelBuild()" class="btn btn-danger-soft btn-xs">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="6" y="6" width="12" height="12" rx="2"/>
+          </svg>
+          <span x-text="t('btn_cancel_build')"></span>
+        </button>
+        <button @click="activeBuild = null; buildLog = []" class="btn-icon btn-ghost" :title="t('btn_close')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="log-box p-4 h-72 overflow-y-auto" x-ref="logBox">
       <template x-for="(line, i) in buildLog" :key="i">
         <div :class="{
-          'text-red-400':    line.startsWith('[ERROR]'),
-          'text-yellow-400': line.startsWith('[WARN]'),
-          'text-blue-400':   line.startsWith('[INFO]'),
-          'text-green-400':  line.startsWith('[DONE]'),
-          'text-gray-300':   !line.startsWith('[ERROR]') && !line.startsWith('[WARN]') && !line.startsWith('[INFO]') && !line.startsWith('[DONE]')
+          'text-rose-400':    line.startsWith('[ERROR]'),
+          'text-amber-400':   line.startsWith('[WARN]'),
+          'text-blue-400':    line.startsWith('[INFO]'),
+          'text-emerald-400': line.startsWith('[DONE]'),
+          'text-slate-300':   !line.startsWith('[ERROR]') && !line.startsWith('[WARN]') && !line.startsWith('[INFO]') && !line.startsWith('[DONE]')
         }" x-text="line"></div>
       </template>
     </div>
   </div>
 
+  <!-- Filter & Search Bar -->
+  <div x-show="builds.length > 0" class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+    <div class="filter-group overflow-x-auto max-w-full">
+      <button @click="buildStatusFilter = 'all'" :class="buildStatusFilter === 'all' ? 'filter-pill-active' : ''" class="filter-pill" x-text="t('filter_all')"></button>
+      <button @click="buildStatusFilter = 'running'" :class="buildStatusFilter === 'running' ? 'filter-pill-active' : ''" class="filter-pill" x-text="t('status_running')"></button>
+      <button @click="buildStatusFilter = 'success'" :class="buildStatusFilter === 'success' ? 'filter-pill-active' : ''" class="filter-pill" x-text="t('status_success')"></button>
+      <button @click="buildStatusFilter = 'failed'" :class="buildStatusFilter === 'failed' ? 'filter-pill-active' : ''" class="filter-pill" x-text="t('status_failed')"></button>
+      <button @click="buildStatusFilter = 'cancelled'" :class="buildStatusFilter === 'cancelled' ? 'filter-pill-active' : ''" class="filter-pill" x-text="t('status_cancelled')"></button>
+    </div>
+    <div class="search-wrap w-full md:w-72">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+      </svg>
+      <input x-model="buildSearch" type="text" :placeholder="t('search_builds')" class="field-input search-input" />
+    </div>
+  </div>
+
   <!-- Build List -->
-  <div class="space-y-2">
+  <div class="space-y-2.5">
     <template x-if="builds.length === 0">
-      <div class="flex flex-col items-center justify-center py-16 text-center">
-        <div class="text-4xl mb-3 opacity-30">🔨</div>
-        <p class="text-gray-500 text-sm" x-text="t('no_builds')"></p>
+      <div class="surface-card empty-state">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M13 2 4 14h7l-1 8 10-12h-7l0-8Z"/>
+          </svg>
+        </div>
+        <p class="text-slate-400 text-sm" x-text="t('no_builds')"></p>
       </div>
     </template>
-    <template x-for="build in builds" :key="build.id">
-      <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md hover:border-gray-700 ring-1 ring-white/5 transition-all">
-        <div class="flex flex-wrap items-center gap-3 min-w-0">
-          <span :class="buildStatusClass(build.status)"
-            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium shrink-0"
-            x-text="t('status_' + build.status)">
+
+    <template x-if="builds.length > 0 && filteredBuilds().length === 0">
+      <div class="surface-card empty-state py-10">
+        <p class="text-slate-400 text-sm mb-3" x-text="t('no_match')"></p>
+        <button @click="buildStatusFilter = 'all'; buildSearch = ''" class="btn btn-secondary btn-xs" x-text="t('btn_clear_filter')"></button>
+      </div>
+    </template>
+
+    <template x-for="build in filteredBuilds()" :key="build.id">
+      <div class="surface-card surface-card-hover px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+        <div class="flex items-start sm:items-center gap-3.5 min-w-0">
+          <span :class="buildBadgeClass(build.status)" class="badge shrink-0">
+            <span class="badge-dot" :class="buildDotClass(build.status)"></span>
+            <span x-text="t('status_' + build.status)"></span>
           </span>
-          <code class="text-xs bg-gray-800 px-2 py-0.5 rounded text-yellow-400" x-text="build.image_name"></code>
-          <span class="text-sm text-gray-400 truncate max-w-xs"
-            x-text="build.commit_message || build.commit_sha.slice(0,8)"></span>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <code class="code-chip font-mono text-xs text-blue-300" x-text="build.image_name"></code>
+              <code x-show="build.commit_sha" class="sha-chip font-mono" x-text="build.commit_sha.slice(0, 7)"></code>
+            </div>
+            <p class="text-sm text-slate-300 truncate mt-1.5"
+              x-text="build.commit_message || build.commit_sha"></p>
+          </div>
         </div>
-        <div class="flex items-center justify-between sm:justify-end gap-4">
-          <span class="text-xs text-gray-600" x-text="formatDate(build.created_at)"></span>
-          <button x-show="build.log" @click="showBuildLog(build)"
-            class="btn-secondary btn-sm"
-            x-text="t('btn_logs')">
+
+        <div class="flex items-center justify-between md:justify-end gap-4 shrink-0">
+          <span class="text-xs text-slate-500 tabular-nums" x-text="formatDate(build.created_at)"></span>
+          <button x-show="build.log" @click="showBuildLog(build)" class="btn btn-secondary btn-sm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
+            </svg>
+            <span x-text="t('btn_logs')"></span>
           </button>
         </div>
       </div>

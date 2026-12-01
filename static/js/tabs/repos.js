@@ -2,6 +2,7 @@ export function reposData() {
   return {
     // Repos state
     repos: [],
+    repoSearch: '',
     showAddRepo: false,
     newRepo: { name: '', source_type: 'remote', git_url: '', local_path: '' },
     formError: '',
@@ -11,11 +12,13 @@ export function reposData() {
     commits: [],
     repoBranches: [],
     selectedBranch: '',
+    commitSearch: '',
     loadingCommits: false,
 
     // Env vars panel state
     selectedEnvRepo: null,
     envVars: [],
+    maskEnvValues: true,
     newEnvKey: '',
     newEnvVal: '',
     showPasteArea: false,
@@ -24,6 +27,27 @@ export function reposData() {
     editingEnvId: null,
     editingEnvKey: '',
     editingEnvVal: '',
+
+    // ================================================================
+    // Computed helpers
+    // ================================================================
+    filteredRepos() {
+      const q = this.repoSearch.trim().toLowerCase()
+      if (!q) return this.repos
+      return this.repos.filter(r =>
+        (r.name || '').toLowerCase().includes(q) ||
+        (r.git_url || '').toLowerCase().includes(q) ||
+        (r.local_path || '').toLowerCase().includes(q)
+      )
+    },
+
+    remoteReposCount() {
+      return this.repos.filter(r => r.source_type === 'remote').length
+    },
+
+    localReposCount() {
+      return this.repos.filter(r => r.source_type === 'local').length
+    },
 
     // ================================================================
     // Repos
@@ -56,6 +80,7 @@ export function reposData() {
       }
       this.showAddRepo = false
       this.resetNewRepo()
+      this.showToast(this.t('toast_repo_added'), 'success')
       await this.loadRepos()
     },
 
@@ -63,6 +88,8 @@ export function reposData() {
       this.showConfirm(this.t('confirm_delete_repo'), async () => {
         await this.apiFetch(`/api/repos/${id}`, { method: 'DELETE' })
         if (this.selectedRepo?.id === id) { this.selectedRepo = null; this.commits = [] }
+        if (this.selectedEnvRepo?.id === id) { this.selectedEnvRepo = null; this.envVars = [] }
+        this.showToast(this.t('toast_repo_deleted'), 'success')
         await this.loadRepos()
       })
     },
@@ -71,14 +98,47 @@ export function reposData() {
     // Commits
     // ================================================================
     async openRepo(repo) {
+      if (this.selectedRepo?.id === repo.id) {
+        this.closeCommitsPanel()
+        return
+      }
+      this.selectedEnvRepo = null
+      this.envVars = []
+      this.showPasteArea = false
+      this.editingEnvId = null
+
       this.selectedRepo = repo
       this.selectedBranch = ''
+      this.commitSearch = ''
       await this.loadCommits(repo)
+      this.$nextTick(() => {
+        this.$refs.commitsPanel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      })
+    },
+
+    closeCommitsPanel() {
+      this.selectedRepo = null
+      this.commits = []
+      this.repoBranches = []
+      this.selectedBranch = ''
+      this.commitSearch = ''
     },
 
     visibleCommits() {
-      if (!this.selectedBranch) return this.commits
-      return this.commits.filter(commit => (commit.branches || []).includes(this.selectedBranch))
+      let list = this.commits
+      if (this.selectedBranch) {
+        list = list.filter(commit => (commit.branches || []).includes(this.selectedBranch))
+      }
+      const q = this.commitSearch.trim().toLowerCase()
+      if (q) {
+        list = list.filter(commit =>
+          (commit.message || '').toLowerCase().includes(q) ||
+          (commit.short_sha || '').toLowerCase().includes(q) ||
+          (commit.sha || '').toLowerCase().includes(q) ||
+          (commit.author || '').toLowerCase().includes(q)
+        )
+      }
+      return list
     },
 
     async loadCommits(repo) {
@@ -102,10 +162,24 @@ export function reposData() {
     // ================================================================
     async openEnvPanel(repo) {
       if (this.selectedEnvRepo?.id === repo.id) {
-        this.selectedEnvRepo = null; this.envVars = []; return
+        this.closeEnvPanel()
+        return
       }
+      this.closeCommitsPanel()
       this.selectedEnvRepo = repo
+      this.showPasteArea = false
+      this.editingEnvId = null
       await this.loadEnvVars(repo)
+      this.$nextTick(() => {
+        this.$refs.envPanel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      })
+    },
+
+    closeEnvPanel() {
+      this.selectedEnvRepo = null
+      this.envVars = []
+      this.showPasteArea = false
+      this.editingEnvId = null
     },
 
     async loadEnvVars(repo) {
@@ -123,6 +197,7 @@ export function reposData() {
       })
       if (!r.ok) { const e = await r.json(); this.showToast(e.detail); return }
       this.newEnvKey = ''; this.newEnvVal = ''
+      this.showToast(this.t('toast_env_saved'), 'success')
       await this.loadEnvVars(this.selectedEnvRepo)
     },
 
@@ -153,6 +228,7 @@ export function reposData() {
       })
       if (!r.ok) { const e = await r.json(); this.showToast(e.detail); return }
       this.cancelEditEnv()
+      this.showToast(this.t('toast_env_saved'), 'success')
       await this.loadEnvVars(this.selectedEnvRepo)
     },
 
@@ -167,7 +243,9 @@ export function reposData() {
       if (!r.ok) { const e = await r.json(); this.showToast(e.detail); return }
       const { imported } = await r.json()
       this.pasteContent = ''; this.showPasteArea = false
-      this.importMsg = `${this.t('import_success')} ${imported} ${this.t('import_unit')}`
+      const msg = `${this.t('import_success')} ${imported} ${this.t('import_unit')}`
+      this.importMsg = msg
+      this.showToast(msg, 'success')
       setTimeout(() => { this.importMsg = '' }, 3000)
       await this.loadEnvVars(this.selectedEnvRepo)
     },
